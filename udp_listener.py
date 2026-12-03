@@ -17,7 +17,10 @@ the CRC tells the logger its message arrived intact, and the time lets it
 check its clock. A message already stored (resent because an ack was lost,
 or after a logger reboot) isn't stored again, and is printed as
 "repeat <message>". A reading is the same when its timestamp, sensor and
-data_type match; an event, when all four fields match.
+data_type match; an event, when all four fields match. A message that
+can't be written because the database is busy (locked by a reader for over
+5 s) or failing isn't acked, so the logger resends it; it's printed as
+"not stored, not acked: <error>".
 
 Output, each line with this host's local arrival time: normally only
 repeats and messages that can't be stored (not data or event, or the wrong
@@ -31,7 +34,7 @@ import sqlite3
 import binascii
 
 # Raise by one with every change to this file.
-VERSION = 1
+VERSION = 2
 
 
 def open_db(path):
@@ -102,6 +105,11 @@ def main():
             problem = None
         except ValueError as e:
             problem = e
+        except sqlite3.OperationalError as e:
+            # Database locked or failing: don't ack, so the logger resends.
+            db.rollback()
+            print(f"{now:%H:%M:%S} {text}  [not stored, not acked: {e}]", flush=True)
+            continue
         if args.verbose or store_text != text or problem:
             print(f"{now:%H:%M:%S} {store_text}"
                   + (f"  [not stored: {problem}]" if problem else ""), flush=True)

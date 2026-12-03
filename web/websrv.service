@@ -1,0 +1,16 @@
+# systemd system service for websrv. Install and control with ./websrv.sh.
+# Runs as user mike, with the files at ~/dev/github/logger-server/web; change User= and
+#   the paths below if not.
+
+[Unit]
+Description=websrv small web server (logserv pages)
+
+[Service]
+User=mike
+WorkingDirectory=/home/mike/dev/github/logger-server/web
+ExecStart=/usr/bin/python3 -u /home/mike/dev/github/logger-server/web/simple-websrv.py --db /home/mike/logserv.sqlite
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
